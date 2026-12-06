@@ -11,15 +11,31 @@ import { isSettingOn, settingValue } from '../utils/settings';
 import { formatAddress, formatAddressList, recipientsLine, statusKey, statusLabel, truncate } from '../utils/format';
 
 export default class MailAuditPage extends Page {
-  state = new MailAuditState();
+  state!: MailAuditState;
   autoRefresh = false;
   autoRefreshInterval: any = null;
   searchValue = '';
   searchTimer: any = null;
   purgeEmail = '';
 
+  oninit(vnode: any) {
+    super.oninit(vnode);
+
+    // Load in oninit, not in a class field initializer: at construction time
+    // the component is not mounted yet, and starting a request there (with a
+    // redraw) can leave the admin stuck if the first render fails.
+    this.state = new MailAuditState();
+    this.state.load();
+  }
+
   onremove(vnode: any) {
     this.stopAutoRefresh();
+
+    if (this.searchTimer) {
+      clearTimeout(this.searchTimer);
+      this.searchTimer = null;
+    }
+
     super.onremove(vnode);
   }
 
@@ -107,6 +123,14 @@ export default class MailAuditPage extends Page {
   }
 
   view() {
+    if (!this.state) {
+      return (
+        <div className="MailAuditPage">
+          <div className="container">{m(LoadingIndicator)}</div>
+        </div>
+      );
+    }
+
     return (
       <div className="MailAuditPage">
         <div className="container">
@@ -248,6 +272,8 @@ export default class MailAuditPage extends Page {
   }
 
   row(row: any) {
+    if (!row || typeof row !== 'object') return null;
+
     const meta: any[] = [];
 
     if (row.mailer) meta.push(row.mailer);
@@ -266,10 +292,10 @@ export default class MailAuditPage extends Page {
           {row.error ? <div className="MailAuditPage-subject-error">{truncate(row.error)}</div> : null}
           {meta.length ? <div className="MailAuditPage-subject-meta">{meta.join(' · ')}</div> : null}
         </td>
-        <td className="MailAuditPage-to" title={formatAddressList(row.to)}>
-          {recipientsLine(row.to, 2)}
+        <td className="MailAuditPage-to" title={formatAddressList(row.to, 5, row.recipient_count)}>
+          {recipientsLine(row.to, 2, row.recipient_count)}
         </td>
-        <td className="MailAuditPage-from" title={formatAddressList(row.from)}>
+        <td className="MailAuditPage-from" title={formatAddressList(row.from, 5)}>
           {row.from && row.from.length ? formatAddress(row.from[0]) : '—'}
         </td>
         <td>{row.created_at ? humanTime(row.created_at) : '—'}</td>

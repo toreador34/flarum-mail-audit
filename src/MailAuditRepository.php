@@ -27,6 +27,13 @@ class MailAuditRepository
     public const STATUSES = ['pending', 'sent', 'failed'];
 
     /**
+     * The list view only needs a preview of the recipients. A message sent to a
+     * large list can carry thousands of addresses; sending them all for every
+     * row makes the JSON payload and the admin page grow without bound.
+     */
+    public const LIST_ADDRESS_LIMIT = 5;
+
+    /**
      * @var ConnectionInterface
      */
     protected $db;
@@ -220,7 +227,26 @@ class MailAuditRepository
 
         $total = (clone $query)->count();
 
-        $rows = $query->orderBy('id', 'desc')
+        // Only fetch the columns the list view needs: bodies can be up to 1 MB
+        // each and are not part of the list payload.
+        $rows = $query
+            ->select([
+                'id',
+                'status',
+                'mailer',
+                'subject',
+                'from_json',
+                'to_json',
+                'recipient_count',
+                'attachment_count',
+                'has_html',
+                'has_text',
+                'message_id',
+                'error',
+                'created_at',
+                'sent_at',
+            ])
+            ->orderBy('id', 'desc')
             ->limit($limit)
             ->offset($offset)
             ->get();
@@ -253,17 +279,21 @@ class MailAuditRepository
      * Serialize a row for the admin list API (no bodies, keeps the payload small).
      *
      * @param  array<string, mixed> $row
+     * @param  int|null            $addressLimit Maximum number of addresses to
+     *                                           include in the from/to previews.
+     *                                           Null includes every address
+     *                                           (used by the detail modal).
      * @return array<string, mixed>
      */
-    public function present(array $row): array
+    public function present(array $row, ?int $addressLimit = null): array
     {
         return [
             'id' => (int) $row['id'],
             'status' => (string) ($row['status'] ?? 'pending'),
             'mailer' => isset($row['mailer']) && $row['mailer'] !== '' ? (string) $row['mailer'] : null,
             'subject' => isset($row['subject']) && $row['subject'] !== '' ? (string) $row['subject'] : null,
-            'from' => $this->decode($row['from_json'] ?? null),
-            'to' => $this->decode($row['to_json'] ?? null),
+            'from' => $this->decode($row['from_json'] ?? null, $addressLimit),
+            'to' => $this->decode($row['to_json'] ?? null, $addressLimit),
             'recipient_count' => (int) ($row['recipient_count'] ?? 0),
             'attachment_count' => (int) ($row['attachment_count'] ?? 0),
             'has_html' => (bool) ($row['has_html'] ?? false),
@@ -420,7 +450,7 @@ class MailAuditRepository
         }
     }
 
-    protected function decode($value): array
+    protected function decode($value, ?int $limit = null): array
     {
         if (! is_string($value) || $value === '') {
             return [];
@@ -428,7 +458,15 @@ class MailAuditRepository
 
         $decoded = json_decode($value, true);
 
-        return is_array($decoded) ? $decoded : [];
+        if (! is_array($decoded)) {
+            return [];
+        }
+
+        if ($limit !== null && count($decoded) > $limit) {
+            $decoded = array_slice($decoded, 0, $limit);
+        }
+
+        return $decoded;
     }
 
     protected function toIso(string $value): ?string

@@ -11,6 +11,7 @@ namespace Toreador\MailAudit\Api\Controller;
 
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Toreador\MailAudit\MailAuditRepository;
 
 class ListMailsController extends AbstractMailAuditController
 {
@@ -33,7 +34,7 @@ class ListMailsController extends AbstractMailAuditController
 
         $data = [];
         foreach ($list['rows'] as $row) {
-            $data[] = $this->repository->present($row);
+            $data[] = $this->repository->present($row, MailAuditRepository::LIST_ADDRESS_LIMIT);
         }
 
         return $this->json([

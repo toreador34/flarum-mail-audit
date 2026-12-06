@@ -1,4 +1,5 @@
 import app from 'flarum/admin/app';
+import extractText from 'flarum/common/utils/extractText';
 import { MailAddress } from '../states/MailAuditState';
 
 const KNOWN_STATUSES = ['sent', 'failed', 'pending'];
@@ -16,22 +17,35 @@ export function formatAddress(address?: MailAddress | null): string {
   return address.name ? `${address.name} <${address.address}>` : address.address;
 }
 
-export function formatAddressList(list?: MailAddress[] | null): string {
-  if (!list || !list.length) return '—';
-  return list.map((a) => formatAddress(a)).join(', ');
-}
+export function formatAddressList(list?: MailAddress[] | null, max?: number | null, total?: number | null): string {
+  if (!Array.isArray(list) || !list.length) return '—';
 
-export function recipientsLine(list: MailAddress[] | null, max = 2): string {
-  if (!list || !list.length) return '—';
+  const shown = typeof max === 'number' ? list.slice(0, max) : list;
+  const addresses = shown.map((a) => formatAddress(a)).filter(Boolean).join(', ');
+  const actualTotal = typeof total === 'number' && total > shown.length ? total : list.length;
 
-  const shown = list.slice(0, max).map((a) => formatAddress(a));
+  if (actualTotal > shown.length) {
+    const more = actualTotal - shown.length;
+    const suffix = extractText(app.translator.trans('toreador-flarum-mail-audit.admin.table.more_recipients', { count: more }));
 
-  if (list.length > max) {
-    const more = list.length - max;
-    shown.push(String(app.translator.trans('toreador-flarum-mail-audit.admin.table.more_recipients', { count: more })));
+    return addresses ? `${addresses}, ${suffix}` : String(suffix);
   }
 
-  return shown.join(', ');
+  return addresses || '—';
+}
+
+export function recipientsLine(list: MailAddress[] | null, max = 2, total?: number | null): string {
+  if (!Array.isArray(list) || !list.length) return '—';
+
+  const shown = list.slice(0, max).map((a) => formatAddress(a)).filter(Boolean);
+  const actualTotal = typeof total === 'number' && total > shown.length ? total : list.length;
+
+  if (actualTotal > shown.length) {
+    const more = actualTotal - shown.length;
+    shown.push(extractText(app.translator.trans('toreador-flarum-mail-audit.admin.table.more_recipients', { count: more })));
+  }
+
+  return shown.join(', ') || '—';
 }
 
 export function formatBytes(bytes: number | null | undefined): string {
@@ -44,7 +58,9 @@ export function formatBytes(bytes: number | null | undefined): string {
 }
 
 export function truncate(value: string, length = 160): string {
-  if (!value) return '';
+  if (typeof value !== 'string' || !value) return '';
+
   const single = value.replace(/\s+/g, ' ').trim();
+
   return single.length <= length ? single : single.substring(0, length) + '…';
 }

@@ -53,9 +53,11 @@ export default class MailAuditState {
   search = '';
   error: string | null = null;
 
-  constructor() {
-    this.load();
-  }
+  /**
+   * Incremented for every request so a slow response cannot overwrite the
+   * result of a newer one (for example, while typing in the search box).
+   */
+  protected requestId = 0;
 
   get apiBase(): string {
     return app.forum.attribute('apiUrl') + '/mail-audit';
@@ -67,8 +69,10 @@ export default class MailAuditState {
 
   async load(force = true) {
     if (this.loading && !force) return;
+
+    const requestId = ++this.requestId;
     this.loading = true;
-    m.redraw();
+
     try {
       const params = new URLSearchParams();
       params.set('limit', String(this.limit));
@@ -81,17 +85,23 @@ export default class MailAuditState {
         url: this.apiBase + '/mails?' + params.toString(),
       });
 
-      this.rows = res.data;
-      this.total = res.total;
-      this.hasMore = res.hasMore;
-      this.stats = res.stats;
-      this.tableExists = res.tableExists;
+      if (requestId !== this.requestId) return;
+
+      this.rows = Array.isArray(res.data) ? res.data : [];
+      this.total = Number.isFinite(res.total) ? res.total : 0;
+      this.hasMore = !!res.hasMore;
+      this.stats = res.stats || null;
+      this.tableExists = res.tableExists !== false;
       this.error = null;
     } catch (e) {
+      if (requestId !== this.requestId) return;
+
       this.error = e && (e as any).statusReason ? (e as any).statusReason : String(e);
     } finally {
-      this.loading = false;
-      m.redraw();
+      if (requestId === this.requestId) {
+        this.loading = false;
+        m.redraw();
+      }
     }
   }
 
