@@ -2,13 +2,15 @@
 
 .MailAuditPage {
   &-stats {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    display: flex;
+    flex-wrap: wrap;
     gap: 12px;
     margin-bottom: 20px;
   }
 
   &-stat {
+    flex: 1 1 140px;
+    min-width: 140px;
     background: var(--body-bg);
     border: 1px solid var(--control-bg);
     border-radius: var(--border-radius);
@@ -53,6 +55,13 @@
     }
   }
 
+  &-render-error {
+    margin: 8px 0 0;
+    white-space: pre-wrap;
+    font-family: @monospace-font-family;
+    font-size: 12px;
+  }
+
   &-table-wrap {
     overflow-x: auto;
     background: var(--body-bg);
@@ -62,6 +71,8 @@
 
   table.MailAuditPage-table {
     width: 100%;
+    min-width: 860px;
+    table-layout: fixed;
     border-collapse: collapse;
     font-size: 13px;
 
@@ -71,7 +82,8 @@
       border-bottom: 1px solid var(--control-bg);
       vertical-align: top;
       text-align: left;
-      white-space: nowrap;
+      white-space: normal;
+      overflow-wrap: anywhere;
     }
 
     th {
@@ -84,41 +96,51 @@
       border-bottom: 0;
     }
 
-    td.MailAuditPage-subject {
-      white-space: normal;
-      min-width: 260px;
-      max-width: 420px;
-
-      &-title {
-        margin: 0 0 4px;
-        word-break: break-word;
-      }
-
-      &-error {
-        color: var(--error-color);
-        font-size: 12px;
-        font-family: @monospace-font-family;
-        word-break: break-word;
-      }
-
-      &-meta {
-        color: var(--muted-color);
-        font-size: 12px;
-        margin-top: 2px;
-      }
+    col.MailAuditPage-col-id {
+      width: 64px;
     }
 
-    td.MailAuditPage-to,
-    td.MailAuditPage-from {
-      white-space: normal;
-      max-width: 260px;
+    col.MailAuditPage-col-status {
+      width: 112px;
+    }
+
+    col.MailAuditPage-col-to {
+      width: 22%;
+    }
+
+    col.MailAuditPage-col-from {
+      width: 18%;
+    }
+
+    col.MailAuditPage-col-date {
+      width: 92px;
+    }
+
+    col.MailAuditPage-col-actions {
+      width: 92px;
+    }
+
+    .MailAuditPage-subject-title {
+      margin: 0 0 4px;
       word-break: break-word;
     }
 
+    .MailAuditPage-subject-error {
+      color: var(--error-color);
+      font-size: 12px;
+      font-family: @monospace-font-family;
+      word-break: break-word;
+    }
+
+    .MailAuditPage-subject-meta {
+      color: var(--muted-color);
+      font-size: 12px;
+      margin-top: 2px;
+    }
+
     .MailAuditPage-actions {
-      .Button + .Button {
-        margin-left: 4px;
-      }
+      display: flex;
+      gap: 4px;
     }
   }
 
@@ -140,13 +162,15 @@
     }
 
     &-cards {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      display: flex;
+      flex-wrap: wrap;
       gap: 12px;
       margin-top: 12px;
     }
 
     &-card {
+      flex: 1 1 320px;
+      min-width: 280px;
       background: var(--body-bg);
       border: 1px solid var(--control-bg);
       border-radius: var(--border-radius);
@@ -189,17 +213,13 @@
     }
 
     &--failed {
-      background: color-mix(in srgb, var(--error-color) 15%, transparent);
+      background: rgba(220, 53, 69, 0.15);
       color: var(--error-color);
     }
 
-    &--pending {
-      background: color-mix(in srgb, var(--muted-color) 20%, transparent);
-      color: var(--muted-color);
-    }
-
+    &--pending,
     &--unknown {
-      background: color-mix(in srgb, var(--muted-color) 20%, transparent);
+      background: rgba(128, 128, 128, 0.2);
       color: var(--muted-color);
     }
   }
@@ -234,12 +254,13 @@
   }
 
   &-meta {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    display: flex;
+    flex-wrap: wrap;
     gap: 8px 20px;
     margin: 0 0 16px;
 
     & > div {
+      flex: 1 1 240px;
       min-width: 0;
     }
 

@@ -118,6 +118,9 @@ toreador-flarum-mail-audit:
     page:
       title: Mail Audit
       subtitle: Every email that left (or failed to leave) the forum.
+      render_error: |
+        The Mail Audit page could not be rendered. Reload the page; if the
+        problem continues, open the browser console and share the error below.
       refresh: Refresh
       auto_refresh: Auto refresh
       table_missing: |

@@ -126,6 +126,9 @@ toreador-flarum-mail-audit:
     page:
       title: E-posta Denetimi
       subtitle: Forumdan çıkan (veya çıkamayan) tüm e-postalar.
+      render_error: |
+        E-posta denetim sayfası oluşturulamadı. Sayfayı yenileyin; sorun devam
+        ederse tarayıcı konsolunu açıp aşağıdaki hatayı paylaşın.
       refresh: Yenile
       auto_refresh: Otomatik yenile
       table_missing: |

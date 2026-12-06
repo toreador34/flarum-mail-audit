@@ -4,6 +4,7 @@ import Button from 'flarum/common/components/Button';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 import Select from 'flarum/common/components/Select';
 import Switch from 'flarum/common/components/Switch';
+import extractText from 'flarum/common/utils/extractText';
 import humanTime from 'flarum/common/utils/humanTime';
 import MailDetailModal from './MailDetailModal';
 import MailAuditState from '../states/MailAuditState';
@@ -17,6 +18,9 @@ export default class MailAuditPage extends Page {
   searchValue = '';
   searchTimer: any = null;
   purgeEmail = '';
+  complianceReady = false;
+  complianceTimer: any = null;
+  renderError: string | null = null;
 
   oninit(vnode: any) {
     super.oninit(vnode);
@@ -28,12 +32,31 @@ export default class MailAuditPage extends Page {
     this.state.load();
   }
 
+  oncreate(vnode: any) {
+    super.oncreate(vnode);
+
+    // The list is what the page exists for. Render the secondary compliance
+    // cards after the first paint so a browser extension that observes DOM
+    // mutations (dark-mode filters, translators, ...) cannot block the list
+    // itself while it processes a bigger tree.
+    this.complianceTimer = setTimeout(() => {
+      this.complianceTimer = null;
+      this.complianceReady = true;
+      m.redraw();
+    }, 100);
+  }
+
   onremove(vnode: any) {
     this.stopAutoRefresh();
 
     if (this.searchTimer) {
       clearTimeout(this.searchTimer);
       this.searchTimer = null;
+    }
+
+    if (this.complianceTimer) {
+      clearTimeout(this.complianceTimer);
+      this.complianceTimer = null;
     }
 
     super.onremove(vnode);
@@ -123,16 +146,38 @@ export default class MailAuditPage extends Page {
   }
 
   view() {
-    if (!this.state) {
+    // A broken extension or an unexpected value must not leave the admin with
+    // a blank area. Show a readable error instead of letting the render fail.
+    try {
+      return this.renderPage();
+    } catch (e) {
+      this.renderError = e instanceof Error ? e.message : String(e);
+      console.error('Mail Audit: could not render the page', e);
+
       return (
         <div className="MailAuditPage">
+          <div className="container">
+            <div className="alert alert-danger">
+              <p>{app.translator.trans('toreador-flarum-mail-audit.admin.page.render_error')}</p>
+              {this.renderError ? <pre className="MailAuditPage-render-error">{this.renderError}</pre> : null}
+            </div>
+          </div>
+        </div>
+      );
+    }
+  }
+
+  renderPage() {
+    if (!this.state) {
+      return (
+        <div className="MailAuditPage" translate="no">
           <div className="container">{m(LoadingIndicator)}</div>
         </div>
       );
     }
 
     return (
-      <div className="MailAuditPage">
+      <div className="MailAuditPage" translate="no">
         <div className="container">
           <h2>{app.translator.trans('toreador-flarum-mail-audit.admin.page.title')}</h2>
           <p>{app.translator.trans('toreador-flarum-mail-audit.admin.page.subtitle')}</p>
@@ -142,7 +187,7 @@ export default class MailAuditPage extends Page {
           {this.toolbar()}
           {this.table()}
           {this.pagination()}
-          {this.compliance()}
+          {this.complianceReady ? this.compliance() : null}
         </div>
       </div>
     );
@@ -173,7 +218,7 @@ export default class MailAuditPage extends Page {
     const stats = s.stats || { total: 0, sent: 0, failed: 0, pending: 0, last_24h: 0 };
 
     const card = (labelKey: string, helpKey: string, value: any) =>
-      m('.MailAuditPage-stat', { title: app.translator.trans(helpKey) }, [
+      m('.MailAuditPage-stat', { title: extractText(app.translator.trans(helpKey)) }, [
         m('small', app.translator.trans(labelKey)),
         m('p', value),
       ]);
@@ -217,6 +262,14 @@ export default class MailAuditPage extends Page {
           type="search"
           placeholder={app.translator.trans('toreador-flarum-mail-audit.admin.filters.search_placeholder') as string}
           value={this.searchValue}
+          autocomplete="off"
+          spellcheck={false}
+          data-lpignore="true"
+          data-1p-ignore="true"
+          data-bwignore="true"
+          data-gramm="false"
+          data-gramm_editor="false"
+          data-enable-grammarly="false"
           oninput={(e: any) => this.onSearchInput(e)}
         />
         <Select
@@ -254,6 +307,15 @@ export default class MailAuditPage extends Page {
     return (
       <div className="MailAuditPage-table-wrap">
         <table className="MailAuditPage-table">
+          <colgroup>
+            <col className="MailAuditPage-col-id" />
+            <col className="MailAuditPage-col-status" />
+            <col />
+            <col className="MailAuditPage-col-to" />
+            <col className="MailAuditPage-col-from" />
+            <col className="MailAuditPage-col-date" />
+            <col className="MailAuditPage-col-actions" />
+          </colgroup>
           <thead>
             <tr>
               <th>{app.translator.trans('toreador-flarum-mail-audit.admin.table.id')}</th>
@@ -396,9 +458,18 @@ export default class MailAuditPage extends Page {
         <div className="MailAuditPage-compliance-purge">
           <input
             className="FormControl"
-            type="email"
+            type="text"
+            inputmode="email"
             placeholder={app.translator.trans('toreador-flarum-mail-audit.admin.compliance.purge_placeholder') as string}
             value={this.purgeEmail}
+            autocomplete="off"
+            spellcheck={false}
+            data-lpignore="true"
+            data-1p-ignore="true"
+            data-bwignore="true"
+            data-gramm="false"
+            data-gramm_editor="false"
+            data-enable-grammarly="false"
             oninput={(e: any) => {
               this.purgeEmail = e.target.value;
             }}
